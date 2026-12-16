@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "ai-deck Chrome Bridge",
+  "version": "0.1.0",
+  "description": "Lets local AI tools connected through ai-deck use this browser profile, without the debugger API.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyxW2kPdFZrST4UJ8yBJQt5LkBfSp9foxMLjlLL3+fhcKL2PNEylAmHZXXc6VLuEfh6nNZNu460mcKbHcsHYZn4FaR6Ggrc0+ZOXM0s34IxR202AqeANK21vri8wzuyVLXs05TEl7Jwxjh4iMEdXppi9yo7K94GbJkeLJxKTsBh6YDAByWOTiXwWMfkdNhR3T6pyJ34Ex8UQfOr7VEFeqjiM6d/4y6Mez5QmojHcp/0XAlNF1nD2wfCsI+96no38OoKf8H9ewltwJ3DC+WTpdpWyJ14GJDbDC1KRkY5Peiw2u7K552f1Brk/wuyBZmQcXiqe1hDj2Tn5JGrwlxKuJwQIDAQAB",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "alarms",
+    "identity",
+    "identity.email",
+    "nativeMessaging",
+    "scripting",
+    "storage",
+    "tabGroups",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

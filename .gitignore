@@ -1,0 +1,25 @@
+# Python and local tools
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.DS_Store
+.env
+.env.*
+!.env.example
+# Never track local memory or exports.
+.ai-deck/
+ai-deck-data/
+records/
+snapshots/
+*.sqlite*
+*.db
+*.jsonl
+*.json
+!examples/*.json
+!ai_deck/chrome/extension/*.json

@@ -1,0 +1,11 @@
+{
+  "id": "orchard-preview",
+  "title": "Orchard preview address",
+  "summary": "In the fictional Orchard workspace, the local preview listens on port 4100.",
+  "aliases": ["preview url", "önizleme adresi"],
+  "tags": ["frontend", "localhost"],
+  "steps": ["Check the preview script in package.json and verify the reported address."],
+  "guards": ["Keep internal previews on the loopback interface."],
+  "refresh_when": "The preview script or port configuration changes.",
+  "related": ["disk-space"]
+}

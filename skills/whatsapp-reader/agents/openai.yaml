@@ -1,0 +1,6 @@
+interface:
+  display_name: "WhatsApp"
+  short_description: "Read and search local WhatsApp Desktop messages; send only after explicit confirmation"
+  default_prompt: "Use $whatsapp-reader to list my unread WhatsApp chats and summarize them."
+policy:
+  allow_implicit_invocation: true

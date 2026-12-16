@@ -1,0 +1,13 @@
+{
+  "id": "disk-space",
+  "title": "Confirm low disk space on a developer machine",
+  "summary": "Check available space on the filesystem that holds the workspace before diagnosing slow builds.",
+  "tags": ["storage", "disk", "ENOSPC"],
+  "aliases": ["disk doldu", "yer kalmadı", "no space left"],
+  "steps": [
+    "Run df -h . from the affected workspace.",
+    "Compare the available space with the size of the expected build output."
+  ],
+  "guards": ["Get explicit approval before removing files."],
+  "refresh_when": "Recheck after moving the workspace or changing the mounted volume."
+}

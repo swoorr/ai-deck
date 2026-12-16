@@ -1,0 +1,21 @@
+{
+  "description": "Example ai-deck hub configuration. Copy to $AI_DECK_HOME/hub/servers.json and chmod 600 it.",
+  "servers": {
+    "filesystem": {
+      "description": "Read-only access to a notes folder through the reference filesystem server.",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "${HOME}/Documents/notes"]
+    },
+    "issues": {
+      "description": "A remote MCP server that signs in with OAuth. Run ai-deck hub login issues once.",
+      "url": "https://mcp.example.com/mcp",
+      "oauth": true
+    },
+    "internal-api": {
+      "description": "A remote MCP server with a static token kept in the environment, not in this file.",
+      "url": "https://mcp.internal.example/mcp",
+      "headers": {"Authorization": "Bearer ${INTERNAL_MCP_TOKEN}"},
+      "timeout": 120
+    }
+  }
+}
