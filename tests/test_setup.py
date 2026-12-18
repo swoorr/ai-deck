@@ -279,11 +279,13 @@ class SetupTests(unittest.TestCase):
         command = [sys.executable, "-m", "ai_deck", "--home", str(self.memory), "setup"]
         preview = subprocess.run([*command, "--dry-run"], env=env, cwd=ROOT,
                                  capture_output=True, text=True, check=True)
-        self.assertEqual([c["client"] for c in json.loads(preview.stdout)["changes"]],
-                         ["codex", "codex"])
+        self.assertEqual([(c["client"], c["kind"]) for c in json.loads(preview.stdout)["changes"]],
+                         [("codex", "mcp"), ("codex", "skill"), ("ai-deck", "rules"), ("codex", "rules")])
         self.assertEqual(json.loads(preview.stdout)["agent_instructions"], [])
         self.assertEqual(list((self.home / ".codex").iterdir()), [])
         subprocess.run(command, env=env, cwd=ROOT, capture_output=True, check=True)
+        self.assertTrue((self.home / ".codex" / "AGENTS.md").is_symlink())
+        self.assertEqual((self.home / ".codex" / "AGENTS.md").resolve(), (self.memory / "RULES.md").resolve())
         config = tomllib.loads((self.home / ".codex" / "config.toml").read_text())
         entry = config["mcp_servers"]["ai-deck"]
         self.assertEqual([entry["command"], *entry["args"]],

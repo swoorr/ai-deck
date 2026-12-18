@@ -40,14 +40,17 @@ ai-deck setup --learn --dry-run    # inspect the plan
 ai-deck setup --learn --backup     # apply it and read agent_instructions
 ```
 
-The installer registers ai-deck with detected clients and copies the
-[portable skill](skills/ai-deck/SKILL.md) where supported. To limit setup to
+The installer registers ai-deck with detected clients, copies the
+[portable skill](skills/ai-deck/SKILL.md) where supported, and unifies global
+client instruction files (`CLAUDE.md`, `AGENTS.md`) into one shared `RULES.md`
+via symlinks (merging and backing up existing rules first). To limit setup to
 one client, put its name after `setup` in both commands, e.g. `setup codex`.
 Restart the client to load the entry. [Client settings and permissions](docs/agents.md)
 
 - Omit `--learn` for a read-only MCP connection.
 - Replace it with `--allow-proposals --skip-secrets` for project-only proposals.
 - Add `--project /path/to/project` to pin the connection to one workspace.
+- Add `--no-rules` to keep separate client instruction files. Use `ai-deck rules status` or `ai-deck rules sync --backup` to verify or re-link later.
 
 ## Try it in a throwaway store
 

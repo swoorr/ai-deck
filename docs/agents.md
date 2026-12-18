@@ -31,12 +31,12 @@ workspace. In project scope the entry is pinned to the current directory (or
 `--no-skill` to skip copying the skill and `--skip-secrets` to have the server
 reject proposals that look like credentials.
 
-| Client | User scope | Project scope | Skill (user / project) |
-| --- | --- | --- | --- |
-| `claude` (Claude Code) | `~/.claude.json` → `mcpServers` | `.mcp.json` | `~/.claude/skills` / `.claude/skills` |
-| `codex` (Codex CLI) | `~/.codex/config.toml` → `[mcp_servers.ai-deck]` | `.codex/config.toml` | `~/.codex/skills` / `.agents/skills` |
-| `cursor` | `~/.cursor/mcp.json` → `mcpServers` | `.cursor/mcp.json` | Not installed |
-| `opencode` | `~/.config/opencode/opencode.json` → `mcp` | `opencode.json` | `~/.config/opencode/skills` / `.opencode/skills` |
+| Client | User scope | Project scope | Skill (user / project) | Shared rules (user) |
+| --- | --- | --- | --- | --- |
+| `claude` (Claude Code) | `~/.claude.json` → `mcpServers` | `.mcp.json` | `~/.claude/skills` / `.claude/skills` | `~/.claude/CLAUDE.md` → `RULES.md` |
+| `codex` (Codex CLI) | `~/.codex/config.toml` → `[mcp_servers.ai-deck]` | `.codex/config.toml` | `~/.codex/skills` / `.agents/skills` | `~/.codex/AGENTS.md` → `RULES.md` |
+| `cursor` | `~/.cursor/mcp.json` → `mcpServers` | `.cursor/mcp.json` | Not installed | Not supported (SQLite user rules) |
+| `opencode` | `~/.config/opencode/opencode.json` → `mcp` | `opencode.json` | `~/.config/opencode/skills` / `.opencode/skills` | `~/.config/opencode/AGENTS.md` → `RULES.md` |
 
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_CONFIG_HOME` move the user-scope files
 as the clients do. Without client names, setup configures the clients whose user
@@ -96,12 +96,29 @@ server starts.
 | `propose_memory(...)` | `--allow-proposals` or `--learn`. Creates a candidate in the first workspace. |
 | `propose_global_memory(...)` | `--learn` only. Creates a candidate shared across projects in this store after review. |
 
+## Shared rules file (`RULES.md`)
+
+In user scope, `ai-deck setup` automatically unifies the global instruction
+files of supported clients (`claude`, `codex`, `opencode`) into one private
+`<memory>/RULES.md` file (mode `0600`) and replaces each client's file with a
+symlink to it. Any existing rules are merged losslessly first, and `--backup`
+saves every replaced file before linking. Use `--no-rules` to leave client
+instruction files separate. Project scope never modifies global rules.
+
+Check link status or re-link a newly installed client at any time:
+
+```sh
+ai-deck rules status
+ai-deck rules sync --dry-run
+ai-deck rules sync --backup
+```
+
 ## Learning during a task
 
 The server sends instructions when an MCP client connects, including clients
 without skill support. The [portable skill](../skills/ai-deck/SKILL.md) reinforces
-them. Neither mechanism requires editing global agent rules. There is no hook
-that sees every conversation or guarantees the agent runs a final step.
+them. There is no hook that sees every conversation or guarantees the agent
+runs a final step.
 
 The agent should look up relevant knowledge first, then consider what it would
 need to rediscover after a lasting correction or decision and at the end of a task.

@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import clients, harvest, records
+from . import clients, harvest, records, rules
 from .store import Store, default_home
 
 
@@ -101,6 +101,8 @@ def parser() -> argparse.ArgumentParser:
                        help="Start the server with --allow-proposals")
     setup.add_argument("--no-skill", dest="skill", action="store_false",
                        help="Skip the portable skill")
+    setup.add_argument("--no-rules", dest="rules", action="store_false",
+                       help="Skip unifying client instruction files into one RULES.md")
     _secrets(setup)
     _learn(setup)
     setup.add_argument("--harvest-client", choices=("auto", *clients.CLIENTS),
@@ -162,6 +164,17 @@ def parser() -> argparse.ArgumentParser:
     _clients(chrome_setup)
     chrome_setup.add_argument("--no-skill", dest="skill", action="store_false",
                               help="Skip the browser skill")
+
+    rules_cmd = actions.add_parser("rules", help="Keep one shared RULES.md linked across all local clients")
+    rules_actions = rules_cmd.add_subparsers(dest="rules_command", required=True)
+    rules_status = rules_actions.add_parser("status", help="Show whether each client links to RULES.md")
+    rules_status.add_argument("clients", nargs="*", metavar="CLIENT",
+                              help=f"Any of {', '.join(clients.CLIENTS)} (default: those found)")
+    rules_sync = rules_actions.add_parser("sync", help="Merge existing rules into RULES.md and symlink clients")
+    rules_sync.add_argument("clients", nargs="*", metavar="CLIENT",
+                            help=f"Any of {', '.join(clients.CLIENTS)} (default: those found)")
+    rules_sync.add_argument("--dry-run", action="store_true", help="Show the plan without writing")
+    rules_sync.add_argument("--backup", action="store_true", help="Copy each replaced file first")
     return root
 
 
@@ -268,8 +281,8 @@ def _setup_with_harvest(args: argparse.Namespace, store: Store):
     result = clients.setup(
         selected, memory=store.root.parent, executable=executable,
         semantic=args.semantic, proposals=args.allow_proposals, skill=args.skill,
-        pin_project=True if args.project else None, skip_secrets=args.skip_secrets,
-        learn=args.learn, **context)
+        rules=args.rules, pin_project=True if args.project else None,
+        skip_secrets=args.skip_secrets, learn=args.learn, **context)
     if target is None or not result.get("ok") or not (args.dry_run or result.get("applied")):
         return result
     from . import recent
@@ -370,6 +383,21 @@ def run_chrome(args: argparse.Namespace, home: Path):
                                     **_setup_context(args))
 
 
+def run_rules(args: argparse.Namespace, home: Path):
+    user_home = Path.home()
+    env = dict(os.environ)
+    selected = args.clients or clients.detect(user_home, env)
+    unknown = sorted(set(selected) - set(clients.CLIENTS))
+    if unknown:
+        raise ValueError(f"Unknown client: {', '.join(unknown)}")
+    if not selected:
+        raise ValueError("No supported client found. Name one of: " + ", ".join(clients.CLIENTS))
+    if args.rules_command == "status":
+        return rules.status(selected, memory=home, user_home=user_home, env=env)
+    return rules.sync(selected, memory=home, user_home=user_home, env=env,
+                      dry_run=args.dry_run, backup=args.backup)
+
+
 def run(args: argparse.Namespace, store: Store):
     match args.command:
         case "propose":
@@ -404,6 +432,8 @@ def run(args: argparse.Namespace, store: Store):
             return run_hub(args, store.root.parent)
         case "chrome":
             return run_chrome(args, store.root.parent)
+        case "rules":
+            return run_rules(args, store.root.parent)
 
 
 def main() -> int:

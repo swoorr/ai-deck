@@ -19,7 +19,26 @@ clients, scope and memory home throughout.
 4. Apply the same command with `--backup` in place of `--dry-run`. Check that
    `ok` and `applied` are true. Use the installed entry to confirm that the
    server exposes the [expected tools](../agents.md#learning-during-a-task).
-   Process each `migrate_to_hub` task in the applied report.
+   Process each `deduplicate_rules` and `migrate_to_hub` task in the applied report.
+
+## Unify client rules
+
+In user scope, `ai-deck setup` automatically unifies the global instruction
+files of supported clients (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`,
+`~/.config/opencode/AGENTS.md`) into one shared `<memory>/RULES.md` via
+symlinks. Pass `--no-rules` only when the user explicitly wants to keep
+separate instruction files.
+
+1. Any existing non-empty client instruction files are merged losslessly into
+   `<memory>/RULES.md` (mode `0600`) and backed up alongside the original
+   location when `--backup` is used. Existing foreign symlinks are unlinked
+   without modifying their original targets.
+2. If different instruction files from multiple clients were combined, the
+   applied report emits a `deduplicate_rules` task. Open `<memory>/RULES.md`,
+   remove duplicate rules and reconcile overlapping wording while preserving
+   every user preference and safety boundary.
+3. Verify the symlinks with `ai-deck rules status`. To link a client installed
+   later, run `ai-deck rules sync --dry-run` and `ai-deck rules sync --backup`.
 
 ## Import recent chat history
 

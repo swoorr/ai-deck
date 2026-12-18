@@ -58,13 +58,16 @@ ai-deck setup --learn --backup
 ```
 
 Önizlemede hangi dosyaların değişeceğini kontrol et. İkinci komut değişen
-dosyaları yedekler ve algılanan uygulamalara ai-deck’i ekler. Tek uygulama
+dosyaları yedekler, algılanan uygulamalara ai-deck’i ekler ve genel talimat
+dosyalarını (`CLAUDE.md`, `AGENTS.md`) mevcut kuralları kaybetmeden tek bir
+`RULES.md` dosyasında birleştirip kısayolla (symlink) bağlar. Tek uygulama
 için her iki komutta da `setup` sonrasına örneğin `codex` yaz. İstemciyi
 yeniden açarak bağlantıyı yükle. [Bağlantı ve izin seçenekleri](docs/agents.md)
 
 - **Salt okuma** için `--learn` seçeneğini kaldır.
 - **Yalnızca proje adayı** için `--learn` yerine `--allow-proposals --skip-secrets` kullan.
 - **Tek projeye sabitlemek** için `--project /proje/yolu` ekle.
+- **Ayrı talimat dosyalarını korumak** için `--no-rules` ekle; sonradan kontrol veya eşitleme için `ai-deck rules status` ve `ai-deck rules sync --backup` kullan.
 
 ## Geçici hafızada dene
 

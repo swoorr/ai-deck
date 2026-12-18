@@ -39,7 +39,9 @@ def instructions(allow_proposals: bool, learn: bool) -> str:
     ]
     if learn:
         guidance.append("Use propose_memory for this project and propose_global_memory only for "
-                        "machine-wide facts or preferences that apply across projects.")
+                        "machine-wide facts or preferences that apply across projects. For short, "
+                        "always-on cross-project rules or user shortcuts, add one concise line "
+                        "directly to the shared RULES.md when authorized without bloating it.")
     elif allow_proposals:
         guidance.append("Use propose_memory for project candidates only. Without a tool for a "
                         "shared lesson, do not save it or claim you saved it.")
@@ -52,12 +54,14 @@ def instructions(allow_proposals: bool, learn: bool) -> str:
                         "success, report the candidate ID, scope, lesson and reason in one line "
                         "in the user's language. It awaits review and is not verified.")
     guidance.append("When asked to install ai-deck, plan a fresh install with ai-deck setup --learn --dry-run "
-                    "and apply with --learn --backup. Respect read-only or project choices and never widen permissions. "
+                    "and apply with --learn --backup. User-scope setup automatically unifies supported "
+                    "client instruction files into one RULES.md. Respect read-only, --no-rules or project "
+                    "choices and never widen permissions. "
                     "For authorized 90-day history import add --harvest-client CLIENT for the active app only. "
                     "Check the separate harvest result. Never forward history to another provider by default. "
-                    "Only after a successful apply, execute each migrate_to_hub task in agent_instructions "
-                    f"yourself ({HUB_THRESHOLD}+ enabled direct MCP servers per client). Skip migration for "
-                    "preview-only requests and conflicts. Leave settings alone during normal use.")
+                    "Only after a successful apply, execute each agent_instructions task (migrate_to_hub for "
+                    f"{HUB_THRESHOLD}+ enabled direct MCP servers per client, deduplicate_rules when merged) "
+                    "yourself. Skip tasks for preview-only requests and conflicts. Leave settings alone during normal use.")
     return " ".join(guidance)
 
 

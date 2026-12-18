@@ -2,10 +2,14 @@
 
 When the user asks you to install or update ai-deck, follow the
 [agent installation procedure](docs/runbooks/agent-setup.md) yourself.
-Use `--learn` for a new standard installation. Preserve explicit permission
-choices and existing scopes. Read the setup JSON and carry out each
-`agent_instructions` task after a successful apply. Verify the result and
-report any blocked connections. A preview request ends with the plan.
+Use `--learn` for a new standard installation. In user scope, setup
+automatically unifies supported client instruction files into one
+`RULES.md` via symlinks (use `--no-rules` only if the user asks to keep
+separate files). Preserve explicit permission choices and existing scopes.
+Read the setup JSON and carry out each `agent_instructions` task after a
+successful apply (including `deduplicate_rules` when different files were
+merged). Verify the result and report any blocked connections. A preview
+request ends with the plan.
 
 For authorized chat import, include `--harvest-client CLIENT` in both setup
 commands. Use only the app the user is working in. If authorized to process

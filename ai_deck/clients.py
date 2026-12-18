@@ -21,6 +21,8 @@ from datetime import datetime
 from importlib import resources
 from pathlib import Path
 
+from . import rules as rules_mod
+
 NAME = "ai-deck"
 PACKAGE = "ai_deck"
 CLIENTS = ("claude", "codex", "cursor", "opencode")
@@ -334,18 +336,25 @@ def _check_request(clients: list[str], scope: str, project: Path) -> Path:
 
 def setup(clients: list[str], *, scope: str, memory: Path, project: Path, user_home: Path,
           env: dict, executable: list[str], semantic: bool = False, proposals: bool = False,
-          skill: bool = True, dry_run: bool = False, force: bool = False,
+          skill: bool = True, rules: bool = True, dry_run: bool = False, force: bool = False,
           backup: bool = False, pin_project: bool | None = None,
           skip_secrets: bool = False, learn: bool = False) -> dict:
-    """Register ai-deck. A user-scope entry follows each client's workspace unless pinned."""
+    """Register ai-deck. A user-scope entry follows each client's workspace unless pinned.
+
+    In user scope, supported client instruction files are also unified into `<memory>/RULES.md`
+    via symlinks unless `rules=False`.
+    """
     project = _check_request(clients, scope, project)
     if pin_project is None:
         pin_project = scope == "project"
     command = server_command(executable, memory, project if pin_project else None,
                              semantic=semantic, proposals=proposals, skip_secrets=skip_secrets,
                              learn=learn)
+    rules_plan = (rules_mod.plan(clients, memory=memory, user_home=user_home, env=env)
+                  if scope == "user" and rules else None)
     result = register(clients, {NAME: command}, scope=scope, project=project, user_home=user_home,
-                      env=env, skill=skill, dry_run=dry_run, force=force, backup=backup)
+                      env=env, skill=skill, dry_run=dry_run, force=force, backup=backup,
+                      rules_plan=rules_plan)
     if result["ok"]:
         result["learning"] = learning_status(learn, proposals, env)
     return result
@@ -456,7 +465,8 @@ def hub_agent_instructions(changes: list[Change], env: dict, *, scope: str, dry_
 
 def register(clients: list[str], servers: dict[str, list[str]], *, scope: str, project: Path,
              user_home: Path, env: dict, skill: bool | str = True, dry_run: bool = False,
-             force: bool = False, backup: bool = False) -> dict:
+             force: bool = False, backup: bool = False,
+             rules_plan: rules_mod.RulesPlan | None = None) -> dict:
     """Plan and apply MCP entries named in `servers` (entry name -> command) for each client.
 
     `skill` is True for the memory skill, a skill name for another packaged skill, or False.
@@ -482,26 +492,38 @@ def register(clients: list[str], servers: dict[str, list[str]], *, scope: str, p
         name = NAME if skill is True else skill
         if name and (planned := plan_skill(target, force, name)):
             changes.append(planned)
-    blocked = any(change.action in BLOCKING for change in changes)
+    rules_blocked = rules_plan is not None and rules_plan.blocked
+    blocked = any(change.action in BLOCKING for change in changes) or rules_blocked
     applied = not dry_run and not blocked
     if applied:
         stamp = datetime.now().strftime("%Y%m%d%H%M%S")
         for change in changes:
             if change.action in WRITES and change.content is not None:
                 _write(change, stamp, backup, private=scope == "user" and change.kind == "mcp")
+        if rules_plan is not None:
+            rules_mod.apply(rules_plan, stamp=stamp, backup=backup)
     warnings = []
     if not importlib.util.find_spec("mcp"):
         warnings.append("The MCP extra is missing here. Install it with pip install 'ai-deck[mcp]'.")
     if blocked:
         warnings.append("Nothing was written. Resolve the conflicts or errors listed above.")
+    reported_changes = [change.report() for change in changes]
+    if rules_plan is not None and rules_plan.changes:
+        reported_changes.extend(change.report() for change in rules_plan.changes)
     result = {
         "scope": scope, "dry_run": dry_run, "applied": applied, "ok": not blocked,
-        "changes": [change.report() for change in changes], "warnings": warnings,
+        "changes": reported_changes, "warnings": warnings,
     }
+    if rules_plan is not None and rules_plan.clients:
+        result["rules"] = rules_plan.summary()
     if list(servers) == [NAME]:
         result["server"] = servers[NAME]
-        result["agent_instructions"] = hub_agent_instructions(
+        instructions = hub_agent_instructions(
             changes, env, scope=scope, dry_run=dry_run, ok=not blocked)
+        if rules_plan is not None:
+            instructions.extend(rules_mod.agent_instructions(
+                rules_plan, env, dry_run=dry_run, ok=not blocked))
+        result["agent_instructions"] = instructions
     else:
         result["servers"] = servers
     return result
