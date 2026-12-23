@@ -136,8 +136,11 @@ class Store:
         }, expected, old)
 
     def review(self, key: str, expected: int, *, evidence: str | None = None,
-               reason: str | None = None, days: int = 90) -> dict:
+               reason: str | None = None, days: int = 90, by_agent: bool = False) -> dict:
         current = self.get(key)
+        source = current.pop("verified_by", None)
+        if by_agent and current["status"] != "candidate" and source != "agent":
+            raise ValueError("Agents can only review candidates and records an agent confirmed")
         if current["revision"] != expected:
             raise ValueError("Revision conflict. Review the latest record and retry.")
         if (evidence is None) == (reason is None):
@@ -152,6 +155,7 @@ class Store:
             "status": "verified" if evidence is not None else "stale",
             "evidence": evidence,
             "expires_at": (timestamp + timedelta(days=days)).isoformat() if evidence else None,
+            **({"verified_by": "agent"} if by_agent and evidence is not None else {}),
         }, expected, current)
 
     def _keys(self):
@@ -163,9 +167,10 @@ class Store:
                     yield directory.name
 
     def list_visible(self, project: Path | Iterable[Path], *,
-                     include_all: bool = False) -> list[dict]:
+                     include_all: bool = False, hints: bool = False) -> list[dict]:
         """Current records visible from the workspaces. One damaged record never hides the rest.
 
+        Verified records only, unless `hints` adds candidates or `include_all` adds everything.
         A record whose history fails validation is left out, logged as a warning
         and listed in `self.skipped`. Only `check` reports the failure in detail.
         """
@@ -179,7 +184,8 @@ class Store:
             except (OSError, ValueError, OverflowError, RecursionError):
                 skipped.append(key)
                 continue
-            if visible(record, projects) and (include_all or record["status"] == "verified"):
+            if visible(record, projects) and (include_all or record["status"] == "verified"
+                                              or hints and records.is_hint(record)):
                 found.append(record)
         self.skipped = skipped
         if skipped:
@@ -188,10 +194,10 @@ class Store:
         return found
 
     def search(self, query: str, project: Path | Iterable[Path], *, include_all: bool = False,
-               limit: int = 5) -> list[dict]:
+               hints: bool = False, limit: int = 5) -> list[dict]:
         if not 1 <= limit <= 50:
             raise ValueError("Limit must be 1–50")
-        candidates = self.list_visible(project, include_all=include_all)
+        candidates = self.list_visible(project, include_all=include_all, hints=hints)
         scores = {}
         if self.semantic and not records.SECRET.search(query):
             scores = local_scores(candidates, query, self.root.parent / ".vectors-v1.json")

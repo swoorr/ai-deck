@@ -25,7 +25,8 @@ def _secrets(parser):
 
 def _learn(parser):
     parser.add_argument("--learn", action="store_true",
-                        help="Allow project and machine-wide candidates for review. "
+                        help="Let agents submit project and machine-wide candidates, see them as "
+                             "unverified hints and confirm them in a later session. "
                              "Reject text that looks like a secret.")
 
 

@@ -29,11 +29,16 @@ son 90 günlük sohbetlerimi yerel modelle işle.” olarak değiştir.
 
 ## Nasıl çalışır?
 
-| Durum | Ajan aramada bulabilir mi? | Ne oldu? |
+| Durum | `--learn` açıkken ajan ne görür? | Ne oldu? |
 | --- | --- | --- |
-| Aday | Hayır | Yeni bir bilgi önerildi veya mevcut kayıt düzenlendi. |
-| Doğrulandı | İlgili projede evet | Bir kişi kanıtı ve geçerlilik süresini kaydetti. |
-| Eskidi | Hayır | Süre doldu veya bir kişi kaydı gerekçesiyle kullanımdan kaldırdı. |
+| Aday | “Doğrulanmamış ipucu” etiketiyle görür | Yeni bir bilgi önerildi veya mevcut kayıt düzenlendi. |
+| Ajan doğruladı | 30 gün boyunca görür | Ajan bilgiyi sonraki bir oturumda kullandı ve gözlemini yazdı. |
+| Sen doğruladın | Varsayılan olarak 90 gün görür | `ai-deck verify` ile kanıtı kaydettin. |
+| Eskidi | Görmez | Bilgi yanlış çıktı, kaldırıldı veya süresi doldu. |
+
+Bir ajan öğrenir, sonraki ajan bunu ipucu olarak görür, dener ve doğrular. Ajan kendi
+önerisini aynı oturumda doğrulayamaz, senin doğruladığın kaydı da değiştiremez.
+`--learn` kapalıyken ajanlar yalnızca doğrulanmış kayıtları görür.
 
 Proje kayıtları o klasör ve alt klasörlerinde geçerlidir. Tüm projelere
 ait tercihleri ortak hafızada tutabilirsin. `--learn` açıkken ajan her işin
@@ -41,7 +46,8 @@ sonunda tekrar gerekecek bilgiyi değerlendirir ve aday olarak kaydedebilir.
 Bu davranış, istemcinin talimatları ajana iletmesine ve ajanın uygulamasına bağlıdır.
 
 **Bir kaydı doğrulamak işlem izni vermez.** ai-deck kayıtlı komutları çalıştırmaz.
-Adayları ve eski kayıtları `ai-deck search --all` ile inceleyebilirsin.
+Terminaldeki arama yalnızca doğrulanmış kayıtları gösterir. Adayları ve eski
+kayıtları `ai-deck search --all` ile inceleyebilirsin.
 
 ## Elle kurulum
 

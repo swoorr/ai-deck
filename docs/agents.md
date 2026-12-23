@@ -91,10 +91,11 @@ server starts.
 
 | Tool | Behavior |
 | --- | --- |
-| `search_memory(query, limit)` | Up to five verified summaries by default. An empty query gives workspace context. |
-| `read_memory(record_id)` | Full current procedure, review triggers, evidence and guards within scope. |
+| `search_memory(query, limit)` | Up to five summaries by default, each with its `status`. Verified records add `verified_by` (`person` or `agent`). With `--learn`, candidates appear with a `note` that calls them unverified hints. An empty query gives workspace context. |
+| `read_memory(record_id)` | Full current procedure, review triggers, evidence and guards within scope, with the same labels. |
 | `propose_memory(...)` | `--allow-proposals` or `--learn`. Creates a candidate in the first workspace. |
-| `propose_global_memory(...)` | `--learn` only. Creates a candidate shared across projects in this store after review. |
+| `propose_global_memory(...)` | `--learn` only. Creates a candidate that every project in this store sees as an unverified hint. |
+| `review_memory(record_id, revision, outcome, observation)` | `--learn` only. `confirmed` verifies a record for 30 days with the observation as evidence. `wrong` retires it. |
 
 ## Shared rules file (`RULES.md`)
 
@@ -124,8 +125,8 @@ The agent should look up relevant knowledge first, then consider what it would
 need to rediscover after a lasting correction or decision and at the end of a task.
 Keep project operations in an authorized project runbook or a workspace candidate.
 Reserve global candidates for decisions that apply across projects. After a
-successful proposal the agent should report the ID, scope, reason and pending
-review in one line. In read-only mode, keep the existing permissions and
+successful proposal the agent should report the ID, scope and reason, and say
+that the record is not verified yet, in one line. In read-only mode, keep the existing permissions and
 never claim that a lesson was saved.
 
 For an existing installation, preserve its permissions, flags, scope and
@@ -140,8 +141,23 @@ ai-deck setup codex --learn --force --backup
 Review the plan before applying it. `--force` replaces the ai-deck entry and
 any differing copy of its skill, including local edits. Restart the client.
 For manual registration, append `--learn` to the server's `serve` arguments.
-Both proposal tools in this mode reject likely credentials. Review all drafts
-before verification, especially global ones that other projects will see.
+Both proposal tools and `review_memory` in this mode reject likely credentials.
+
+### How a lesson becomes trusted
+
+1. An agent proposes what it learned. The record is a candidate.
+2. Later sessions find it, labelled as an unverified hint, and check it against
+   the live target before relying on it.
+3. If it held, that agent calls `review_memory` with `confirmed` and what it ran and
+   observed. If it failed, `wrong` retires the record so nobody follows it again.
+4. After 30 days the confirmation expires and the record leaves search.
+
+The server enforces three limits. A session cannot confirm its own proposal.
+Agents cannot confirm, retire or edit a record a person verified. Candidates that
+contain likely credentials, for example from `harvest PATH`, never appear as hints.
+It cannot tell whether an agent really ran the check it reports, so
+`verified_by: agent` means less than `person`. Use the CLI to review global records
+that matter, or omit `--learn` to show agents verified records only.
 
 ## Harvest existing notes
 
@@ -171,8 +187,9 @@ For automatic collection from a single app during setup, follow the
 Ordinary memory lookups never start a chat scan. There is no scheduled job
 or background service.
 
-## Reviewing candidates
+## Reviewing records yourself
 
+Your verification replaces an agent's and agents can no longer change the record.
 From a terminal in the same workspace and memory home:
 
 1. Find candidates with `ai-deck search --all` and inspect one with `ai-deck show <id>`.
@@ -191,7 +208,7 @@ From a terminal in the same workspace and memory home:
 
 ## Boundaries
 
-There is no MCP tool to verify, overwrite, retire or execute a record. A client
+No MCP tool can overwrite or execute a record, or change one a person verified. A client
 that also has unrestricted shell access can reach the CLI separately. To isolate
 untrusted clients, use different accounts and stores. An agent provider may
 receive its tool results even when the server runs locally.

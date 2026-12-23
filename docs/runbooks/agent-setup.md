@@ -71,7 +71,7 @@ separate instruction files.
    durable decisions needs an empty `items` array. Process the next batch
    until the report says `done` or a blocker occurs.
 5. Report counts, model route and blockers. Do not repeat messages in the
-   report. Leave candidates for independent review. A successful import
+   report. Leave candidates for a later session or a person to confirm. An import
    never authorizes an operation described in a chat.
 
 ### Coverage

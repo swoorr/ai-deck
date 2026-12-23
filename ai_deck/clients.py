@@ -364,9 +364,11 @@ def learning_status(learn: bool, proposals: bool, env: dict) -> dict:
     """Describe the permissions of the proposed server command, including in dry runs."""
     turkish = _turkish(env)
     if learn:
-        message = ("Ajanlar proje ve ortak hafıza için aday kaydedebilir. Adaylar doğrulama bekler."
+        message = ("Ajanlar proje ve ortak hafıza için aday kaydedebilir. Adaylar, sonraki bir "
+                   "oturumda doğrulanana kadar doğrulanmamış ipucu olarak görünür."
                    if turkish else
-                   "Agents can submit project and machine-wide candidates for review.")
+                   "Agents can submit project and machine-wide candidates. They appear as unverified "
+                   "hints until a later session or a person confirms them.")
         return {"enabled": True, "mode": "project_and_global_candidates", "message": message}
     if proposals:
         message = ("Ajanlar yalnızca proje için aday kaydedebilir."

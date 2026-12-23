@@ -69,6 +69,39 @@ class StoreTests(unittest.TestCase):
         modes = {p.stat().st_mode & 0o777 for p in self.store.root.rglob("*")}
         self.assertEqual(modes, {0o700, 0o600})
 
+    def test_turkish_and_prose_credentials_are_recognized(self):
+        for text in ("Panele şifre: Hunter2024 ile girilir", "parola Kirmizi77 ile giriş yapılmalı",
+                     "ŞİFRE = gizli", "parolası: kalem", "sifremiz su Hunter2024",
+                     "The password is Hunter2024"):
+            with self.subTest(text=text):
+                self.assertTrue(records.has_secret([text]))
+        for text in ("Şifre sıfırlama sayfası /reset altında", "Parola politikası 90 günde bir değişir",
+                     "Şifreleme: AES-256 kullanılır", "Parola sha256 ile saklanır", "Şifre kasada durur",
+                     "Use the password manager for logins"):
+            with self.subTest(text=text):
+                self.assertFalse(records.has_secret([text]))
+
+    def test_hints_add_candidates_but_never_likely_credentials(self):
+        self.store.propose(self.data, None)
+        self.store.propose({**self.data, "id": "disk-login", "steps": ["password=placeholder"]}, None)
+        self.store.propose({**self.data, "id": "disk-old"}, None)
+        self.store.review("disk-old", 1, reason="Replaced")
+        self.assertEqual(self.store.search("disk", self.base), [])
+        self.assertEqual([r["id"] for r in self.store.search("disk", self.base, hints=True)], [self.key])
+
+    def test_agent_confirmation_is_marked_and_a_person_can_take_over(self):
+        self.store.propose(self.data, None)
+        mine = self.store.review(self.key, 1, evidence="Ran it", days=30, by_agent=True)
+        self.assertEqual(mine["verified_by"], "agent")
+        self.store.review(self.key, 2, evidence="Ran it again", days=30, by_agent=True)
+        human = self.store.review(self.key, 3, evidence="Checked by hand")
+        self.assertNotIn("verified_by", human)
+        with self.assertRaises(ValueError):
+            self.store.review(self.key, 4, reason="Disagree", by_agent=True)
+        with self.assertRaises(ValueError):
+            records.validate({**human, "verified_by": "someone"})
+        self.assertEqual(self.store.check()["revisions"], 4)
+
     def test_one_damaged_record_does_not_break_search(self):
         for key in ("alpha-disk", "beta-disk"):
             self.store.propose({**self.data, "id": key}, None)

@@ -31,9 +31,17 @@ The current state comes from the latest revision. For a verified revision,
 It does not create a new revision. History always shows the stored state.
 The reviewer must act on a `refresh_when` condition that occurs before expiry.
 
+With `--learn`, an agent can also review through MCP. Its revision carries
+`verified_by: "agent"` and lasts 30 days. A verified revision without that field
+was reviewed by a person, and agents cannot change it. The session that proposed
+a record cannot confirm it. This keeps one mistaken or manipulated session from
+approving itself. It does not stop text that misleads several sessions in turn,
+so treat hints and agent-verified records as untrusted input.
+
 Workspace scope follows the resolved directory and its descendants. A global
-record is available across the store. Search filters scope and verification
-before ranking. It favors query coverage, exact aliases and strong field matches.
+record is available across the store. Search filters scope and status before
+ranking. In learn mode it includes candidates, labelled as unverified hints,
+except those that contain likely credentials. It favors query coverage, exact aliases and strong field matches.
 It does not index instructions, evidence or filesystem paths. Direct CLI access
 by ID is store-wide. MCP reads are restricted to the active workspaces.
 
@@ -45,6 +53,7 @@ visible when its scope contains any of them. `--ignore-roots` pins the server to
 `--project`. New proposals from `propose_memory` use the first workspace.
 Only `--learn` exposes the separate `propose_global_memory` tool. Its scope is
 always the entire store. Neither tool accepts a directory or can verify a record.
+Verification goes through the separate `review_memory` tool described above.
 
 Search and listing tolerate damage. A record whose history fails validation is
 left out, its ID is logged once as a warning on standard error, and the remaining
@@ -87,9 +96,9 @@ next to the procedures that need them. Know what that means before you rely on i
 - `--skip-secrets` turns on a basic pattern filter: `propose`, `verify`, `stale`
   and `propose_memory` (via `serve --skip-secrets` or `setup --skip-secrets`)
   reject likely credentials, and `harvest` drops drafts containing them.
-  `--learn` always applies this filter to both MCP proposal tools. The filter
-  catches common formats such as `password=…`, bearer tokens, private key blocks
-  and provider key prefixes. It misses others. It is a convenience, not a guarantee.
+  `--learn` always applies this filter to the MCP proposal and review tools. The filter
+  catches common formats such as `password=…`, `şifre: …`, `parola Abc123 ile`, bearer
+  tokens, private key blocks and provider key prefixes. It misses others. It is a convenience, not a guarantee.
 
 ## Privacy boundaries
 
@@ -127,7 +136,7 @@ Only enable the option when you trust the Ollama service on `127.0.0.1:11434`.
 ai-deck uses the [local embedding API](https://docs.ollama.com/api/embed) directly,
 without HTTP proxies or redirects. It never requests a model download.
 
-- Only verified records visible in the active workspace are eligible. The ranker
+- Only records the search may return in the active workspace are eligible. The ranker
   sends clipped titles, aliases, tags and summaries, plus the query. It does not
   append paths, evidence, guards or steps to model input.
 - The private `.vectors-v1.json` cache in the store holds vectors keyed by a digest

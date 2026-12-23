@@ -3,6 +3,7 @@
 import importlib.util
 import sys
 import unittest
+from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -145,8 +146,9 @@ class LearnModeTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("project candidates only", client.instructions)
         async with self.client(learn=True) as client:
             self.assertEqual(await self.tools(client), {"search_memory", "read_memory", "propose_memory",
-                                                        "propose_global_memory"})
-            for phrase in ("rediscover", "docs/runbooks/", "propose_global_memory", "not verified",
+                                                        "propose_global_memory", "review_memory"})
+            for phrase in ("unverified hints", "Never confirm something you did not test",
+                           "rediscover", "docs/runbooks/", "propose_global_memory", "not verified",
                            "5+ enabled direct MCP servers"):
                 self.assertIn(phrase, client.instructions)
 
@@ -168,3 +170,54 @@ class LearnModeTests(unittest.IsolatedAsyncioTestCase):
             result = await client.call_tool(tool, self.note(f"leak-{tool[8:12]}", secret))
             self.assertTrue(result.is_error)
             self.assertNotIn(secret, str(result.content))
+
+    @staticmethod
+    async def found(client, query="preview"):
+        import json
+        result = await client.call_tool("search_memory", {"query": query})
+        return {item["id"]: item for item in map(json.loads, (part.text for part in result.content))}
+
+    async def review(self, client, record_id, revision, outcome="confirmed", observation="Ran it, port 4100"):
+        return await client.call_tool("review_memory", {
+            "record_id": record_id, "revision": revision, "outcome": outcome, "observation": observation})
+
+    async def test_a_later_session_confirms_what_an_earlier_one_learned(self):
+        async with self.client(learn=True) as first:
+            await first.call_tool("propose_global_memory", self.note("machine-preview"))
+            hint = (await self.found(first))["machine-preview"]
+            self.assertEqual(hint["status"], "candidate")
+            self.assertIn("Unverified", hint["note"])
+            self.assertTrue((await self.review(first, "machine-preview", 1)).is_error)
+        self.assertEqual(self.store.get("machine-preview")["status"], "candidate")
+        for options in ({}, {"allow_proposals": True}):  # Only learn mode shows candidates.
+            async with self.client(**options) as strict:
+                self.assertEqual(await self.found(strict), {})
+                read = await strict.call_tool("read_memory", {"record_id": "machine-preview"})
+                self.assertTrue(read.is_error)
+        async with self.client(learn=True) as second:
+            self.assertFalse((await self.review(second, "machine-preview", 1)).is_error)
+            known = (await self.found(second))["machine-preview"]
+        self.assertEqual((known["status"], known["verified_by"]), ("verified", "agent"))
+        self.assertNotIn("note", known)
+        saved = self.store.get("machine-preview")
+        self.assertEqual(saved["evidence"], "Ran it, port 4100")
+        lifetime = datetime.fromisoformat(saved["expires_at"]) - datetime.fromisoformat(saved["updated_at"])
+        self.assertEqual(lifetime.days, 30)
+        self.assertEqual(self.store.check()["records"], 1)
+
+    async def test_agents_retire_wrong_hints_but_not_what_a_person_verified(self):
+        for key in ("wrong-preview", "human-preview"):
+            self.store.propose({"id": key, "title": "Preview", "summary": "Run make preview",
+                                "refresh_when": "The script changes"}, None)
+        self.store.review("human-preview", 1, evidence="Checked by hand")
+        async with self.client(learn=True) as client:
+            self.assertEqual((await self.found(client))["human-preview"]["verified_by"], "person")
+            leak = await self.review(client, "wrong-preview", 1, observation="şifre: Hunter2024 worked")
+            self.assertTrue(leak.is_error)
+            self.assertNotIn("Hunter2024", str(leak.content))
+            self.assertFalse((await self.review(client, "wrong-preview", 1, "wrong", "No such target")).is_error)
+            for outcome in ("confirmed", "wrong"):
+                self.assertTrue((await self.review(client, "human-preview", 2, outcome)).is_error)
+            self.assertEqual(set(await self.found(client)), {"human-preview"})
+        self.assertEqual(self.store.get("wrong-preview")["reason"], "No such target")
+        self.assertEqual(self.store.get("human-preview")["revision"], 2)

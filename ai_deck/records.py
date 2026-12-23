@@ -9,11 +9,20 @@ MAX_BYTES = 32_768
 TEXT = {"id", "title", "summary", "refresh_when"}
 LISTS = {"tags", "aliases", "steps", "guards", "related"}
 META = {"revision", "scope", "updated_at", "status", "evidence", "expires_at", "reason"}
+# Present only on records an agent confirmed. Verified records without it were checked by a person.
+OPTIONAL = {"verified_by"}
 SECRET = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:gh[pousr]_|github_pat_|sk-)[\w-]{16,}"
     r"|\bAKIA[A-Z0-9]{16}\b|\bbearer\s+[\w./+=-]{8,}|://[^/\s:@]+:[^/\s]+@"
     r"|\b(?:api[_-]?key|access[_-]?token|password|passwd|secret|token|cookie)"
-    r"""['"]?\s*[:=]\s*['"]?\S+""",
+    r"""['"]?\s*[:=]\s*['"]?\S+"""
+    # Turkish labels with their common endings: "şifre: x", "parolası = x".
+    r"|\b(?:[sş]ifre|parola)(?:m|n|s[iı]|m[iı]z|n[iı]z|ler[iı]?|lar[iı]?)?"
+    r"""['"]?\s*[:=]\s*['"]?\S+"""
+    # Prose: the word followed by a token mixing letters and digits, except algorithm names.
+    r"|\b(?:password|passwd|(?:[sş]ifre|parola)(?:m|n|s[iı]|m[iı]z|n[iı]z)?)\s+"
+    r"(?:(?:olarak|[sş]u|is|was)\s+)?"
+    r"""['"]?(?!(?:sha|md|aes|rsa|pbkdf|argon|utf|base)-?\d)(?=\S*\d)(?=\S*[^\W\d_])\S{6,}""",
     re.IGNORECASE,
 )
 
@@ -40,6 +49,12 @@ def has_secret(values) -> bool:
     return any(isinstance(value, str) and SECRET.search(value) for value in values)
 
 
+def is_hint(record: dict) -> bool:
+    """A candidate an agent may see as an unverified hint. Likely credentials need a person first."""
+    return record["status"] == "candidate" and not has_secret(
+        [*(record[field] for field in TEXT), *(value for field in LISTS for value in record[field])])
+
+
 def proposal(data: dict, *, skip_secrets: bool = False) -> dict:
     """Check a proposal's shape. Credentials are stored as given unless `skip_secrets` is set."""
     if not isinstance(data, dict) or data.keys() - (TEXT | LISTS):
@@ -60,8 +75,10 @@ def proposal(data: dict, *, skip_secrets: bool = False) -> dict:
 
 
 def validate(record: dict) -> None:
-    if not isinstance(record, dict) or set(record) != TEXT | LISTS | META:
+    if not isinstance(record, dict) or set(record) - OPTIONAL != TEXT | LISTS | META:
         raise ValueError("Invalid record fields")
+    if "verified_by" in record and (record["verified_by"], record["status"]) != ("agent", "verified"):
+        raise ValueError("Invalid verification source")
     proposal({k: record[k] for k in TEXT | LISTS})
     if type(record["revision"]) is not int or not 1 <= record["revision"] < 10**12:
         raise ValueError("Invalid revision")

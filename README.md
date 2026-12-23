@@ -75,15 +75,21 @@ apply across projects.
 
 ## Verification and expiry
 
-| State | Default search and MCP | How it gets there |
+| State | What agents see with `--learn` | How it gets there |
 | --- | --- | --- |
-| Candidate | Hidden | New proposal, edit or harvested draft |
-| Verified | Visible in scope | A reviewer records evidence and a lifetime |
-| Stale | Hidden | A reviewer flags it or its lifetime runs out |
+| Candidate | Labelled as an unverified hint | New proposal, edit or harvested draft |
+| Verified by an agent | Visible for 30 days | An agent used it in a later session and recorded what it observed |
+| Verified by a person | Visible for 90 days by default | You ran `ai-deck verify` with evidence |
+| Stale | Hidden | It proved wrong, was retired or its lifetime ran out |
 
-A verification records what a reviewer observed. ai-deck does not run the procedure or
-check a live system. Confirm the target and get permission each time. Use `ai-deck search --all`
-to review candidates, and use `ai-deck stale ID --expect N --reason ...` to retire a note.
+One agent learns something, the next one sees it as a hint, checks it and confirms it.
+An agent cannot confirm its own proposal in the same session or change a record you
+verified. Without `--learn`, agents see verified records only.
+
+A verification records what was observed. ai-deck does not run the procedure or
+check a live system. Confirm the target and get permission each time. The terminal search
+shows verified records. Add `--all` to review the rest, and use
+`ai-deck stale ID --expect N --reason ...` to retire a note.
 
 ## Learn from the last 90 days
 
