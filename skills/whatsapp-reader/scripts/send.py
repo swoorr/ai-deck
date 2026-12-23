@@ -332,6 +332,82 @@ def focus_composer() -> bool:
         return False
 
 
+ATTACH_DOCUMENT_JS = r"""
+ObjC.import('ApplicationServices'); ObjC.import('AppKit');
+ObjC.bindFunction('AXUIElementCopyAttributeValue', ['int', ['id', 'id', 'id*']]);
+ObjC.bindFunction('AXUIElementPerformAction', ['int', ['id', 'id']]);
+ObjC.bindFunction('AXUIElementCreateApplication', ['id', ['int']]);
+function run() {
+  const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier('net.whatsapp.WhatsApp');
+  if (apps.count === 0) return 'noapp';
+  const root = $.AXUIElementCreateApplication(apps.objectAtIndex(0).processIdentifier);
+  const get = (el, a) => { const r = Ref(); return $.AXUIElementCopyAttributeValue(el, $(a), r) === 0 ? r[0] : null; };
+  const str = v => { try { return (v && v.isKindOfClass($.NSString)) ? v.js : null; } catch (e) { return null; } };
+  const wins = get(root, 'AXWindows');
+  const win = get(root, 'AXFocusedWindow') || get(root, 'AXMainWindow') || (wins && wins.count > 0 ? wins.objectAtIndex(0) : null);
+  if (!win) return 'nowin';
+  const q = [[win, 0]]; let n = 0; let pressed = false;
+  while (q.length && n < 3000) {
+    const [el, d] = q.shift(); n++;
+    if (str(get(el, 'AXIdentifier')) === 'ChatBar_AttachMediaButton') {
+      $.AXUIElementPerformAction(el, $('AXPress'));
+      pressed = true;
+      break;
+    }
+    if (d > 25) continue;
+    const kids = get(el, 'AXChildren');
+    if (kids) for (let i = 0; i < kids.count; i++) q.push([kids.objectAtIndex(i), d + 1]);
+  }
+  if (!pressed) return 'noattachbtn';
+  let pop = null;
+  for (let t = 0; t < 8 && !pop; t++) {
+    $.NSThread.sleepForTimeInterval(0.2);
+    const wkids = get(win, 'AXChildren');
+    for (let i = 0; i < (wkids ? wkids.count : 0); i++) {
+      const k = wkids.objectAtIndex(i);
+      if (str(get(k, 'AXRole')) === 'AXPopover') { pop = k; break; }
+    }
+  }
+  if (!pop) return 'nopopover';
+  const pq = [[pop, 0]]; let m = 0;
+  while (pq.length && m < 300) {
+    const [el, d] = pq.shift(); m++;
+    if (str(get(el, 'AXIdentifier')) === 'WAActionSheetController_Document') {
+      return $.AXUIElementPerformAction(el, $('AXPress')) === 0 ? 'ok' : 'pressfail';
+    }
+    const kids = get(el, 'AXChildren');
+    if (kids) for (let i = 0; i < kids.count; i++) pq.push([kids.objectAtIndex(i), d + 1]);
+  }
+  return 'nodoc';
+}
+"""
+
+
+def has_open_sheet() -> bool:
+    try:
+        return osa(f'tell application "System Events" to tell process "{APP}" to return (count of sheets of window 1) > 0') == "true"
+    except RuntimeError:
+        return False
+
+
+def attach_document_via_picker(fpath: Path) -> bool:
+    """Fall back to Share -> Document picker when clipboard paste does not open an attachment sheet."""
+    activate()
+    time.sleep(0.3)
+    if osa(ATTACH_DOCUMENT_JS, "JavaScript", timeout=12) != "ok":
+        return False
+    time.sleep(1.2)
+    osa('tell application "System Events" to keystroke "g" using {command down, shift down}')
+    time.sleep(0.7)
+    clip_set_text(str(fpath))
+    osa('tell application "System Events" to keystroke "v" using {command down}')
+    time.sleep(0.4)
+    osa('tell application "System Events" to key code 36')
+    time.sleep(0.8)
+    osa('tell application "System Events" to key code 36')
+    return True
+
+
 def compose_ready(text: str | None) -> bool:
     v = focused_value()
     if v is None:
@@ -456,6 +532,10 @@ def main(argv: list[str] | None = None) -> int:
             clip_set_file(fpath)
             shortcut("v")
             time.sleep(2.0)  # attachment preview sheet
+            if not has_open_sheet() and not wa.wait_for(lambda: sent_in_db(t["id"], start, None, True), 1.5, 0.5):
+                if not attach_document_via_picker(fpath):
+                    die("could not open the document picker; nothing sent.", EXIT_UNVERIFIED)
+                time.sleep(2.0)
             if frontmost() != APP:
                 die("WhatsApp is not frontmost; Return not pressed.", EXIT_UNVERIFIED)
             key(36)
@@ -469,9 +549,8 @@ def main(argv: list[str] | None = None) -> int:
 
         if text:
             if fpath or t["route"] == "search":
-                if t["route"] == "search" and not fpath:
-                    focus_composer()
-                    time.sleep(0.3)
+                focus_composer()
+                time.sleep(0.3)
                 clip_set_text(text)
                 shortcut("a")  # select any draft in the message box
                 shortcut("v")  # paste over it
